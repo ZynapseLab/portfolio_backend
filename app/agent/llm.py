@@ -22,7 +22,7 @@ def get_openrouter_client() -> AsyncOpenAI:
 async def stream_chat_completion(
     messages: list[dict],
     model: str | None = None,
-    temperature: float = 0.7,
+    temperature: float | None = None,
 ) -> AsyncGenerator[str, None]:
     client = get_openrouter_client()
     model = model or settings.OPENROUTER_MODEL
@@ -30,7 +30,7 @@ async def stream_chat_completion(
     stream = await client.chat.completions.create(
         model=model,
         messages=messages,
-        temperature=temperature,
+        temperature=settings.GENERATION_TEMPERATURE if temperature is None else temperature,
         stream=True,
     )
 

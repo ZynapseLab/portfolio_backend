@@ -1,4 +1,3 @@
-from os import stat
 from langgraph.config import get_stream_writer
 
 from app.agent.state import AgentState
@@ -31,6 +30,8 @@ async def generate(state: AgentState) -> dict:
         )
         system_content = f"{system_content}\n\n{contact_instruction}"
 
+    language = state.get("detected_language", "en")
+    system_content += f"\n\nRespond in the detected language ({language}), regardless of the context language."
     messages = [{"role": "system", "content": system_content}]
 
     for msg in history:

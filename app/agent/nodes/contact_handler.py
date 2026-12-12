@@ -48,8 +48,7 @@ async def handle_contact(state: AgentState) -> dict:
             translated += token
             writer({"type": "token", "data": token})
     else:
-        async for token in response_text:
-            writer({"type": "token", "data": f"{token} "})
+        writer({"type": "token", "data": response_text})
 
     writer({"type": "done"})
 

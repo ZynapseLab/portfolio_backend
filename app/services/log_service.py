@@ -14,6 +14,7 @@ def write_log(
     status: str,
     latency_ms: float,
     classification: str | None = None,
+    trace: dict | None = None,
 ) -> None:
     log_entry = {
         "request_id": request_id,
@@ -24,6 +25,8 @@ def write_log(
         "classification": classification,
         "timestamp": utc_now_iso(),
     }
+    if trace:
+        log_entry["trace"] = trace
 
     log_path = settings.LOG_FILE_PATH
     os.makedirs(os.path.dirname(log_path), exist_ok=True)

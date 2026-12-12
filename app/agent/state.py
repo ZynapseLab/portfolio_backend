@@ -12,6 +12,14 @@ class AgentState(TypedDict, total=False):
     classification: str
     detected_language: str
 
+    # Observability (metadata only; never user text)
+    scope_in: str
+    resolved_scope_raw: str
+    classification_raw: str
+    classifier_parse_ok: bool
+    about_project: bool
+    retrieval_trace: list[dict]
+
     # RAG
     retrieved_context: str
 

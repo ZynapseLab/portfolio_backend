@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     OPENROUTER_MODEL: str = "anthropic/claude-3.5-sonnet"
     OPENROUTER_CLASSIFIER_MODEL: str = "openai/gpt-4o-mini"
     OPENROUTER_TRANSLATOR_MODEL: str = "openai/gpt-4o-mini"
+    GENERATION_TEMPERATURE: float = 0.3
 
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
@@ -23,6 +24,16 @@ class Settings(BaseSettings):
 
     CHAT_DAILY_LIMIT: int = 10
     EMAIL_DAILY_LIMIT: int = 2
+
+    RETRIEVAL_GLOBAL_K_PER_PROFILE: int = 5
+    RETRIEVAL_PERSONAL_K: int = 10
+    RETRIEVAL_DEDUPE_THRESHOLD: float = 0.86
+    # Zero disables filtering, including for negative scores, until calibrated on real queries.
+    RETRIEVAL_MIN_SCORE: float = 0.0
+    RETRIEVAL_HISTORY_MAX_WORDS: int = 6  # Zero disables history.
+    RETRIEVAL_PROJECT_K: int = 3
+    # Project docs join the context only if their best score >= best profile score * this ratio.
+    RETRIEVAL_PROJECT_MIN_RATIO: float = 1.0
 
     LOG_FILE_PATH: str = "./logs/app.log"
 

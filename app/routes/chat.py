@@ -107,6 +107,8 @@ async def chat(body: ChatRequest, request: Request):
     async def event_generator() -> AsyncGenerator[bytes, None]:
         classification = None
         full_response = ""
+        nodes: list[str] = []
+        trace: dict = {}
 
         # Run the graph to get classification and routing
         trace_config = get_trace_config(request_id, ip, scope)
@@ -120,13 +122,33 @@ async def chat(body: ChatRequest, request: Request):
                 yield _ndjson_line(event)
                 if event.get("type") == "token":
                     full_response += event["data"]
+            elif mode == "updates":
+                # Observability only: collect per-node metadata (never user text).
+                for node, update in event.items():
+                    nodes.append(node)
+                    if not isinstance(update, dict):
+                        continue
+                    if node == "classify":
+                        classification = update.get("classification")
+                        trace.update({
+                            "scope_in": update.get("scope_in"),
+                            "scope_used": update.get("scope"),
+                            "resolved_scope_raw": update.get("resolved_scope_raw"),
+                            "classification_raw": update.get("classification_raw"),
+                            "classifier_parse_ok": update.get("classifier_parse_ok"),
+                            "about_project": update.get("about_project"),
+                            "language": update.get("detected_language"),
+                        })
+                    elif node == "retrieve":
+                        trace["retrieval"] = update.get("retrieval_trace", [])
 
         # Post-stream: save assistant response and log
         if full_response:
             await append_message(conversation_id, "assistant", full_response)
 
         elapsed = (time.monotonic() - start) * 1000
-        write_log(request_id, ip, scope, "ok", elapsed, classification)
+        trace["nodes"] = nodes
+        write_log(request_id, ip, scope, "ok", elapsed, classification, trace)
 
     response = StreamingResponse(
         event_generator(),

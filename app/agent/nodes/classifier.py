@@ -1,9 +1,12 @@
 import json
+import logging
+import re
 
 from app.agent.llm import classify_message
 from app.agent.state import AgentState
 from app.services.prompt_service import get_prompt
 
+logger = logging.getLogger(__name__)
 REQUIRED_CONTACT_FIELDS = {"name", "email", "subject", "message"}
 
 
@@ -14,26 +17,42 @@ async def classify(state: AgentState) -> dict:
     conversation_history = state.get("conversation_history", [])
     raw = await classify_message(user_message, classifier_prompt, conversation_history)
 
+    parse_ok = True
+    classification_raw = ""
+
+    valid = {"IN_DOMAIN", "OUT_OF_DOMAIN", "PROMPT_INJECTION", "CONTACT"}
+    valid_scopes = {"jonathan", "pablo", "global"}
     try:
-        parsed = json.loads(raw)
-        classification = parsed.get("classification", "OUT_OF_DOMAIN")
+        block = re.fullmatch(r"```(?:json)?\s*(.*?)```", raw.strip(), re.IGNORECASE | re.DOTALL)
+        parsed = json.loads(block.group(1) if block else raw)
+        classification = parsed["classification"]
+        if classification not in valid:
+            raise ValueError
         language = parsed.get("language", "en")
-        contact_data = parsed.get("contact_data", {})
+        if not isinstance(language, str) or not re.fullmatch(
+            r"[^\W\d_]{2,20}(?:[-_][a-zA-Z]{2,4})?", language
+        ):
+            language = "en"
+        contact_data = parsed.get("contact_data") or {}
+        if classification == "CONTACT" and not isinstance(contact_data, dict):
+            raise ValueError
         resolved_scope = parsed.get("resolved_scope", "")
-    except (json.JSONDecodeError, AttributeError):
+        if resolved_scope not in valid_scopes:
+            resolved_scope = ""
+        about_project = parsed.get("about_project") is True
+        classification_raw = classification
+    except (ValueError, KeyError, TypeError):
+        logger.warning("Invalid classifier response; falling back to OUT_OF_DOMAIN")
+        parse_ok = False
         classification = "OUT_OF_DOMAIN"
         language = "en"
         contact_data = {}
         resolved_scope = ""
-
-    valid = {"IN_DOMAIN", "OUT_OF_DOMAIN", "PROMPT_INJECTION", "CONTACT"}
-
-    if classification not in valid:
-        classification = "OUT_OF_DOMAIN"
+        about_project = False
 
     # Override scope when the classifier narrows it from global.
-    current_scope = state.get("scope", "global")
-    valid_scopes = {"jonathan", "pablo", "global"}
+    scope_in = state.get("scope", "global")
+    current_scope = scope_in
     if current_scope == "global" and resolved_scope in valid_scopes and resolved_scope != "global":
         current_scope = resolved_scope
 
@@ -41,6 +60,11 @@ async def classify(state: AgentState) -> dict:
         "classification": classification,
         "detected_language": language,
         "scope": current_scope,
+        "scope_in": scope_in,
+        "resolved_scope_raw": str(resolved_scope),
+        "classification_raw": classification_raw,
+        "classifier_parse_ok": parse_ok,
+        "about_project": about_project,
     }
 
     if classification == "CONTACT":
